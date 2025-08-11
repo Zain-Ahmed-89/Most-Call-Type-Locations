@@ -1,0 +1,112 @@
+---
+title: "Most Call Types Locations"
+author: "Zain Ahmed, Raameen Ahmed, Mustafa Nasir"
+date: "2025-07-16"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+```{r}
+# Loading in all the necessary libraries
+library(tidyverse)
+library(ggrepel)
+
+# Reading and cleaning the data
+call_types <- read_csv("mostCallTypesLocations.csv", col_names = c("Call_Type", "Location", "Count"), skip = 1) %>%
+  filter(!is.na(Location) & Location != "") %>%
+  mutate(Count = as.numeric(Count))
+```
+
+```{r}
+# Analyzing the top call types overall
+top_call_types <- call_types %>%
+  group_by(Call_Type) %>%
+  summarise(Total = sum(Count)) %>%
+  arrange(desc(Total))
+
+ggplot(top_call_types, aes(x = reorder(Call_Type, Total), y = Total)) +
+  geom_col(fill = "blue") +
+  coord_flip() +
+  labs(title = "Most Frequent 911 Call Types",
+       x = "Call Type",
+       y = "Total Calls") +
+  theme_minimal()
+```
+
+```{r}
+# Analyzing the top locations for each call type
+top_per_type <- call_types %>%
+  group_by(Call_Type) %>%
+  slice_max(order_by = Count, n = 3)
+
+# Visualization
+ggplot(top_per_type, aes(x = Call_Type, y = Count, label = Location)) +
+  geom_point(color = "red", size = 3) +
+  geom_text_repel(size = 3, max.overlaps = 20) +
+  labs(title = "Top Locations for each call type", x = "Call Type", y = "Number of Calls") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+```{r}
+# Statistical Analysis
+# Linear Regression Model by Call Type
+
+# Summary by call type
+type_summary <- call_types %>%
+  group_by(Call_Type) %>%
+  summarize(
+    Avg_Calls = mean(Count),
+    Locations = n(),
+    Total_Calls = sum(Count)
+  )
+
+# Model
+# Question: Does the number of locations predict the total number of 911 calls
+model <- lm(Total_Calls ~ Locations, data = type_summary)
+summary(model)
+
+# Visualizing the relationship between locations and 911 calls
+ggplot(type_summary, aes(x = Locations, y = Total_Calls)) +
+  geom_point() +
+  geom_smooth(method = "lm") +
+  geom_text(aes(label = Call_Type), hjust = 0, vjust = 0, size = 3) +
+  labs(title = "Relationship Between Locations and Total 911 Calls", x = "Number of Locations", y = "Total 911 Calls") +
+  theme_minimal()
+```
+
+```{r}
+# Generating a summary of our analysis from this data
+cat("# Detroit 911 Call Type Analysis\n\n",
+    "## Key Findings\n",
+    "- **Most common call type:** ", top_call_types$Call_Type[1], 
+    " (", top_call_types$Total[1], " total calls)\n",
+    "- **Most frequent location for calls:** ", 
+    call_types$Location[which.max(call_types$Count)], 
+    " (", max(call_types$Count), " calls)\n\n",
+    "## Statistical Insights\n",
+    "- Linear regression shows ", ifelse(summary(model)$r.squared > 0.5, 
+                                      "a strong", "a weak"),
+    " relationship (R² = ", round(summary(model)$r.squared, 2), 
+    ") between number of locations and total calls by type\n",
+    "- The most frequently reported call types tend to occur at ", 
+    round(mean(type_summary$Locations)), " locations on average\n\n",
+    "## Recommendations\n",
+    "1. Focus resources on '", top_call_types$Call_Type[1], 
+    "' calls at top locations\n",
+    "2. Investigate why '", top_call_types$Call_Type[2], 
+    "' occurs at relatively few locations but with high frequency\n",
+    "3. Consider preventive measures at: \n",
+    paste0("   - ", call_types$Location[1:3], collapse = "\n"), "\n",
+    file = "call_type_analysis_summary.md")
+```
+
+
+# This analysis of Detroit's 911 call data reveals major trends in emergency responses citywide. Based on the data, it is evicent that "General Disturbance" calls are the most common type of emergency reported and occur frequency in many neighborhoods. There are some areas that are particular hotspots, and the intersection of Lesure St & W Outer Dr is the one that had the most 911 calls overall with 1,069. The research found that while some call types like disturbance are common in many places, others like highly violent crimes tend to cluster in specific places despite being less common overall. 
+
+# The statistical modeling showed a moderately high correlation between the number of places in which a particular call type happens and the overall number of calls for the category. This means call types that take place in more locations will add up to more overall emergency runs. The findings suggest public safety money could be spent more wisely by focusing police patrols at the high-frequency disturbance zones and carrying out violence prevention programs geared toward the locales where serious incidents are clustered. The data also indicate that knowing about environmental conditions at the busiest intersections would reduce call volumes through city planning or neighborhood-level intervention. All these findings are evidence-based data supporting improvement in the effectiveness of emergency response and the establishment of proactive public safety planning for Detroit. 
